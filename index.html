@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AdS-Boundary-Lab | Correspondencia AdS/CFT &amp; Disco de Poincaré</title>
+  <style>
+    /* ==========================================================================
+       SISTEMA DE DISEÑO: TEMA OSCURO DE ALTA FIDELIDAD & TIPOGRAFÍA MONOSPACE
+       ========================================================================== */
+    :root {
+      --bg-void: #04060a;
+      --bg-deep: #090d16;
+      --panel-bg: rgba(10, 15, 26, 0.78);
+      --panel-border: rgba(30, 41, 59, 0.85);
+      --panel-border-glow: rgba(0, 243, 255, 0.25);
+
+      --neon-cyan: #00f3ff;
+      --neon-magenta: #ff007f;
+      --neon-emerald: #00ffa3;
+      --neon-amber: #ffb703;
+
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(circle at 50% 50%, #0b1221 0%, #05070c 68%, #020305 100%);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ==========================================================================
+       LIENZO PRINCIPAL INTERACTIVO (FULL VIEWPORT)
+       ========================================================================== */
+    #sim-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    /* ==========================================================================
+       CABECERA FLOTANTE & TELEMETRÍA EN TIEMPO REAL
+       ========================================================================== */
+    .hud-header {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 10;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      max-width: 340px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+      pointer-events: auto;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 4px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--neon-emerald);
+      box-shadow: 0 0 10px var(--neon-emerald);
+      animation: pulseGlow 2.4s infinite ease-in-out;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+      text-shadow: 0 0 12px rgba(0, 243, 255, 0.35);
+    }
+
+    .brand-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(0, 243, 255, 0.12);
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      color: var(--neon-cyan);
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.15);
+      font-size: 11px;
+    }
+
+    .tele-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tele-label {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .tele-value {
+      color: var(--neon-cyan);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tele-value.uv {
+      color: var(--neon-magenta);
+      text-shadow: 0 0 8px rgba(255, 0, 127, 0.4);
+    }
+
+    .tele-value.ir {
+      color: var(--neon-emerald);
+    }
+
+    /* ==========================================================================
+       PANEL DE CONTROL LATERAL (ESQUINA SUPERIOR DERECHA)
+       ========================================================================== */
+    .control-panel {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 10;
+      width: 295px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: calc(100vh - 76px);
+      overflow-y: auto;
+    }
+
+    .panel-section-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      padding-bottom: 5px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 11px;
+    }
+
+    .control-header label {
+      color: var(--text-primary);
+    }
+
+    .control-val {
+      color: var(--neon-cyan);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sliders personalizados de alta precisión */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: rgba(30, 41, 59, 0.9);
+      border-radius: 999px;
+      outline: none;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--neon-cyan);
+      border: 2px solid #04060a;
+      box-shadow: 0 0 10px var(--neon-cyan);
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+      background: #ffffff;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--neon-cyan);
+      border: 2px solid #04060a;
+      box-shadow: 0 0 10px var(--neon-cyan);
+      cursor: pointer;
+    }
+
+    /* Botones tácticos */
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: center;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      border-color: var(--neon-cyan);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(0, 243, 255, 0.22);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary {
+      border-color: rgba(0, 243, 255, 0.45);
+      background: rgba(0, 243, 255, 0.12);
+      color: var(--neon-cyan);
+    }
+
+    .btn-primary.active-beam {
+      border-color: rgba(255, 0, 127, 0.6);
+      background: rgba(255, 0, 127, 0.16);
+      color: #ff66b2;
+      box-shadow: 0 0 14px rgba(255, 0, 127, 0.25);
+    }
+
+    .btn-accent {
+      grid-column: span 2;
+      border-color: rgba(0, 255, 163, 0.45);
+      background: rgba(0, 255, 163, 0.1);
+      color: var(--neon-emerald);
+    }
+
+    .btn-accent:hover {
+      border-color: var(--neon-emerald);
+      box-shadow: 0 0 16px rgba(0, 255, 163, 0.28);
+    }
+
+    .btn-danger:hover {
+      border-color: var(--neon-magenta);
+      color: #ff80bf;
+      box-shadow: 0 0 14px rgba(255, 0, 127, 0.25);
+    }
+
+    .hint-box {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      background: rgba(2, 6, 15, 0.6);
+      border-left: 2px solid var(--neon-cyan);
+      padding: 7px 9px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+
+    /* ==========================================================================
+       PIE DE PÁGINA COLAPSABLE: HONESTIDAD PEDAGÓGICA & RIGOR MATEMÁTICO
+       ========================================================================== */
+    .pedagogy-drawer {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 15;
+      max-width: 820px;
+      margin: 0 auto;
+      background: rgba(7, 11, 20, 0.9);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius-md);
+      box-shadow: 0 -6px 30px rgba(0, 0, 0, 0.75);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .pedagogy-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      cursor: pointer;
+      font-size: 11px;
+      color: var(--text-primary);
+    }
+
+    .pedagogy-header:hover {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .pedagogy-tag {
+      color: var(--neon-amber);
+      font-weight: 700;
+      margin-right: 6px;
+    }
+
+    .pedagogy-toggle-icon {
+      color: var(--neon-cyan);
+      font-weight: 700;
+      transition: transform 0.2s ease;
+    }
+
+    .pedagogy-drawer.open .pedagogy-toggle-icon {
+      transform: rotate(180deg);
+    }
+
+    .pedagogy-content {
+      display: none;
+      padding: 0 16px 14px 16px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+      max-height: 42vh;
+      overflow-y: auto;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .pedagogy-drawer.open .pedagogy-content {
+      display: block;
+    }
+
+    .pedagogy-content p {
+      margin-top: 9px;
+    }
+
+    .pedagogy-content strong {
+      color: var(--text-primary);
+    }
+
+    .math-inline {
+      color: var(--neon-cyan);
+      background: rgba(0, 243, 255, 0.08);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 10.5px;
+    }
+
+    /* ==========================================================================
+       RESPONSIVIDAD PARA MÓVILES Y TABLETS
+       ========================================================================== */
+    @media (max-width: 768px) {
+      .hud-header {
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        max-width: none;
+        padding: 9px 12px;
+      }
+
+      .brand-sub {
+        display: none;
+      }
+
+      .telemetry-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        padding-top: 6px;
+      }
+
+      .control-panel {
+        top: auto;
+        bottom: 56px;
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-height: 36vh;
+        padding: 10px 12px;
+        gap: 8px;
+      }
+
+      .pedagogy-drawer {
+        bottom: 10px;
+        left: 10px;
+        right: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LIENZO DE RENDERIZADO HIPERBÓLICO 2D (0 DEPENDENCIAS) -->
+  <canvas id="sim-canvas" aria-label="Laboratorio interactivo del Disco de Poincaré AdS/CFT"></canvas>
+
+  <!-- HUD SUPERIOR IZQUIERDO: IDENTIDAD Y TELEMETRÍA EN TIEMPO REAL -->
+  <header class="hud-header">
+    <div class="brand-row">
+      <span class="status-dot"></span>
+      <h1 class="brand-title">AdS-Boundary-Lab</h1>
+      <span class="brand-badge">AdS₂ / CFT₁</span>
+    </div>
+    <p class="brand-sub">Laboratorio Holográfico · Disco de Poincaré (0-deps)</p>
+
+    <div class="telemetry-grid">
+      <div class="tele-item">
+        <span class="tele-label">Radio |z|</span>
+        <span class="tele-value" id="tele-r">0.000</span>
+      </div>
+      <div class="tele-item">
+        <span class="tele-label">Dist. Propia ρ</span>
+        <span class="tele-value" id="tele-rho">0.000</span>
+      </div>
+      <div class="tele-item">
+        <span class="tele-label">Factor Conforme Ω</span>
+        <span class="tele-value" id="tele-omega">2.000</span>
+      </div>
+      <div class="tele-item">
+        <span class="tele-label">Régimen Escala</span>
+        <span class="tele-value ir" id="tele-regime">IR (Centro)</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- PANEL DE CONTROL FLOTANTE (DERECHA) -->
+  <aside class="control-panel" aria-label="Controles de simulación">
+    <div class="panel-section-title">
+      <span>Parámetros del Bulk &amp; Borde</span>
+      <span id="particle-counter" style="color: var(--neon-emerald);">0 act.</span>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <label for="slider-speed">Velocidad Hiperbólica (v<sub>AdS</sub>)</label>
+        <span class="control-val" id="val-speed">0.85 c</span>
+      </div>
+      <input type="range" id="slider-speed" min="0.15" max="2.20" step="0.05" value="0.85" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <label for="slider-decay">Decaimiento Campo CFT (γ)</label>
+        <span class="control-val" id="val-decay">0.045</span>
+      </div>
+      <input type="range" id="slider-decay" min="0.008" max="0.150" step="0.002" value="0.045" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <label for="slider-beam">Geodésicas en Haz (N)</label>
+        <span class="control-val" id="val-beam">5</span>
+      </div>
+      <input type="range" id="slider-beam" min="1" max="12" step="1" value="5" />
+    </div>
+
+    <div class="btn-grid">
+      <button type="button" class="btn btn-primary" id="btn-mode" title="Alternar entre partícula individual y abanico de geodésicas">
+        Modo: Única
+      </button>
+      <button type="button" class="btn btn-danger" id="btn-clear" title="Borrar todas las trayectorias y reiniciar el campo del borde">
+        Limpiar Lienzo
+      </button>
+      <button type="button" class="btn btn-accent" id="btn-demo" title="Lanza simultáneamente una trayectoria profunda (IR) y una rasante al borde (UV)">
+        ⚡ Demo Comparativa UV / IR
+      </button>
+    </div>
+
+    <div class="hint-box">
+      <strong>Interacción:</strong> Haz clic y arrastra dentro del disco (<span style="color:var(--neon-cyan)">Bulk AdS</span>) para fijar el origen y lanzar partículas. Observa la respuesta en el anillo exterior (<span style="color:var(--neon-emerald)">Frontera CFT</span>).
+    </div>
+  </aside>
+
+  <!-- PIE DE PÁGINA COLAPSABLE: HONESTIDAD PEDAGÓGICA -->
+  <footer class="pedagogy-drawer" id="pedagogy-drawer">
+    <div class="pedagogy-header" id="pedagogy-toggle" role="button" tabindex="0" aria-expanded="false">
+      <div>
+        <span class="pedagogy-tag">[!] HONESTIDAD PEDAGÓGICA &amp; ALCANCE MATEMÁTICO</span>
+        <span>Métrica estática del Disco de Poincaré vs. Supergravedad Tipo IIB</span>
+      </div>
+      <span class="pedagogy-toggle-icon">▲</span>
+    </div>
+    <div class="pedagogy-content">
+      <p>
+        <strong>1. Modelo Geométrico Exacto (Cinemática Hiperbólica):</strong> Este laboratorio implementa la geometría riemanniana estática del disco unitario de Poincaré
+        <span class="math-inline">𝔻 = {z ∈ ℂ : |z| &lt; 1}</span> dotado de la métrica de curvatura gaussiana constante negativa <span class="math-inline">K = -1</span>:
+        <span class="math-inline">ds² = 4|dz|² / (1 - |z|²)²</span>. Las trayectorias son geodésicas exactas (arcos de circunferencia ortogonales a <span class="math-inline">|z| = 1</span>) parametrizadas por distancia propia <span class="math-inline">τ</span> mediante isometrías de Möbius <span class="math-inline">T_P(w) = (w + P)/(1 + P̄w)</span>.
+      </p>
+      <p>
+        <strong>2. Proyección Holográfica Bulk-to-Boundary (Conexión UV/IR):</strong> La excitación del campo escalar <span class="math-inline">Φ(θ)</span> en la frontera circular <span class="math-inline">S¹</span> se calcula mediante el núcleo de Poisson
+        <span class="math-inline">K(r, θ₀; θ) = (1 - r²) / (1 - 2r cos(θ - θ₀) + r²)</span>. Esto ilustra visualmente la correspondencia escala-radio de Susskind-Witten: perturbaciones profundas en el interior (<span class="math-inline">r → 0</span>, infrarrojo / baja energía) se difuminan sobre todo el borde, mientras que eventos cercanos al borde (<span class="math-inline">r → 1</span>, ultravioleta / alta energía) generan picos altamente localizados en el espacio dual.
+      </p>
+      <p>
+        <strong>3. Delimitación Teórica Explícita:</strong> Esta simulación es una <em>aproximación cinemática y didáctica</em> en 2 dimensiones espaciales (una rebanada espacial estática de <span class="math-inline">AdS₃</span> o <span class="math-inline">AdS₂</span> euclídeo). <strong>No</strong> integra las ecuaciones dinámicas acopladas de Einstein-Hilbert con retroalimentación gravitatoria (<em>backreaction</em>), ni resuelve la acción completa de teoría de cuerdas / supergravedad de tipo IIB sobre <span class="math-inline">AdS₅ × S⁵</span> dual a la teoría gauge <span class="math-inline">𝒩 = 4 Super Yang-Mills</span> en 4D.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * ============================================================================
+     * AdS-Boundary-Lab — Motor Científico y Gráfico (0 Dependencias)
+     * ============================================================================
+     * Arquitectura modular en JavaScript ES6 puro con álgebra compleja explícita:
+     *  1. ComplexMath: Aritmética en ℂ e isometrías del grupo PSU(1,1) / Möbius.
+     *  2. PoincareDiskEngine: Geodésicas analíticas, circunferencias ortogonales
+     *     y propagador Bulk-to-Boundary (Núcleo de Poisson).
+     *  3. HolographicRenderer: Pipeline Canvas 2D HiDPI con efectos neón (shadowBlur),
+     *     retícula hiperbólica y espectro radial CFT en la frontera.
+     */
+
+    (() => {
+      'use strict';
+
+      /* ==========================================================================
+         1. ÁLGEBRA COMPLEJA E ISOMETRÍAS DE MÖBIUS EN EL DISCO DE POINCARÉ
+         ========================================================================== */
+      const ComplexMath = {
+        /** Crea un número complejo z = re + i·im */
+        create(re, im) {
+          return { re, im };
+        },
+
+        add(a, b) {
+          return { re: a.re + b.re, im: a.im + b.im };
+        },
+
+        sub(a, b) {
+          return { re: a.re - b.re, im: a.im - b.im };
+        },
+
+        mul(a, b) {
+          return {
+            re: a.re * b.re - a.im * b.im,
+            im: a.re * b.im + a.im * b.re
+          };
+        },
+
+        div(a, b) {
+          const denom = b.re * b.re + b.im * b.im;
+          if (denom < 1e-15) return { re: 0, im: 0 };
+          return {
+            re: (a.re * b.re + a.im * b.im) / denom,
+            im: (a.im * b.re - a.re * b.im) / denom
+          };
+        },
+
+        conj(z) {
+          return { re: z.re, im: -z.im };
+        },
+
+        absSq(z) {
+          return z.re * z.re + z.im * z.im;
+        },
+
+        abs(z) {
+          return Math.hypot(z.re, z.im);
+        },
+
+        arg(z) {
+          return Math.atan2(z.im, z.re);
+        },
+
+        fromPolar(r, theta) {
+          return { re: r * Math.cos(theta), im: r * Math.sin(theta) };
+        },
+
+        /**
+         * Transformación de Möbius (Isometría del Disco de Poincaré 𝔻):
+         *   T_p(w) = (w + p) / (1 + conj(p) · w)
+         * Propiedades clave:
+         *  - Mapea el origen w = 0 exactamente al punto p ∈ 𝔻.
+         *  - Preserva la métrica hiperbólica ds² = 4|dz|² / (1 - |z|²)².
+         *  - Transforma geodésicas radiales (diámetros) en arcos circulares
+         *    estrictamente ortogonales al borde unitario |z| = 1.
+         */
+        mobiusTranslate(w, p) {
+          const num = this.add(w, p);
+          const den = this.add({ re: 1, im: 0 }, this.mul(this.conj(p), w));
+          return this.div(num, den);
+        },
+
+        /**
+         * Transformación inversa T_p^{-1}(z) = (z - p) / (1 - conj(p) · z)
+         * Lleva el punto p al origen 0 para analizar direcciones tangentes en el espacio local.
+         */
+        mobiusInverse(z, p) {
+          const num = this.sub(z, p);
+          const den = this.sub({ re: 1, im: 0 }, this.mul(this.conj(p), z));
+          return this.div(num, den);
+        }
+      };
+
+      /* ==========================================================================
+         2. MOTOR GEOMÉTRICO DEL ESPACIO AdS_2 Y PROPAGADOR BULK-TO-BOUNDARY
+         ========================================================================== */
+      class GeodesicParticle {
+        /**
+         * @param {{re:number, im:number}} origin - Punto inicial P_0 ∈ 𝔻 (|P_0| < 1)
+         * @param {number} launchAngle - Ángulo de disparo en el espacio tangente en P_0 (radianes)
+         * @param {number} speed - Rapidez hiperbólica dτ/dt
+         * @param {string} color - Color neón asignado a la geodésica
+         */
+        constructor(origin, launchAngle, speed, color) {
+          // Asegurar que P_0 está estrictamente dentro del disco abierto |z| < 0.992
+          const r0 = ComplexMath.abs(origin);
+          this.p0 = r0 >= 0.992
+            ? ComplexMath.fromPolar(0.992, ComplexMath.arg(origin))
+            : { ...origin };
+
+          /**
+           * En el marco local donde P_0 se traslada al origen mediante T_{P_0}^{-1},
+           * la diferencial d(T_{P_0}^{-1})|_{P_0}(dz) = dz / (1 - |P_0|²) es una homotecia real positiva.
+           * Por tanto, las transformaciones de Möbius son conformes: el ángulo euclídeo
+           * de lanzamiento φ en P_0 coincide exactamente con el ángulo de la geodésica radial
+           * w(τ) = tanh(τ / 2) · e^{iφ} en el origen.
+           */
+          this.phi = launchAngle;
+          this.dirUnit = ComplexMath.fromPolar(1, this.phi);
+
+          // Distancia propia hiperbólica acumulada τ ∈ [0, ∞)
+          this.tau = 0;
+          this.speed = speed;
+          this.color = color;
+          this.alive = true;
+          this.boundaryHitAlpha = 0;
+
+          // Historial de posiciones z(τ) para dibujar la estela luminosa en el bulk
+          this.trail = [{ ...this.p0 }];
+          this.maxTrailPoints = 95;
+
+          // Precalcular los dos puntos ideales en la frontera ∂𝔻 (τ → ±∞)
+          this.idealForward = ComplexMath.mobiusTranslate(this.dirUnit, this.p0);
+          this.idealBackward = ComplexMath.mobiusTranslate(
+            { re: -this.dirUnit.re, im: -this.dirUnit.im },
+            this.p0
+          );
+        }
+
+        /**
+         * Evalúa la posición exacta z(τ) ∈ 𝔻 en función del tiempo propio τ.
+         * Fórmula exacta: z(τ) = T_{P_0}( tanh(τ/2) · e^{iφ} )
+         */
+        evaluateAtTau(tauValue) {
+          const rLocal = Math.tanh(tauValue * 0.5);
+          const w = {
+            re: rLocal * this.dirUnit.re,
+            im: rLocal * this.dirUnit.im
+          };
+          return ComplexMath.mobiusTranslate(w, this.p0);
+        }
+
+        getPosition() {
+          return this.evaluateAtTau(this.tau);
+        }
+
+        update(dt, globalSpeedMultiplier) {
+          if (!this.alive) return;
+
+          // Avanzar en distancia propia hiperbólica τ
+          // Nota: aunque τ crece linealmente, en coordenadas del disco |z| -> 1 asintóticamente
+          this.tau += dt * this.speed * globalSpeedMultiplier * 1.45;
+
+          const pos = this.getPosition();
+          const r = ComplexMath.abs(pos);
+
+          this.trail.push(pos);
+          if (this.trail.length > this.maxTrailPoints) {
+            this.trail.shift();
+          }
+
+          // Criterio asintótico de llegada al horizonte / frontera conforme (|z| -> 1)
+          // ρ = 2 arctanh(0.9965) ≈ 6.35 longitudes de curvatura AdS
+          if (r >= 0.9965 || this.tau > 7.2) {
+            this.alive = false;
+          }
+        }
+      }
+
+      /**
+       * Calcula la geometría analítica completa (arco circular ortogonal o diámetro)
+       * de una geodésica que pasa por P_0 con ángulo tangente φ, útil para dibujar
+       * la previsualización completa hasta ambos extremos de la frontera ∂𝔻.
+       */
+      function computeAnalyticGeodesicCurve(p0, phi, samples = 96) {
+        const dir = ComplexMath.fromPolar(1, phi);
+        const points = [];
+        // Rango de τ ∈ [-5.8, 5.8] cubre desde |z| ≈ 0.994 en un extremo hasta |z| ≈ 0.994 en el opuesto
+        const tauMax = 5.8;
+        for (let i = 0; i <= samples; i++) {
+          const t = -tauMax + (2 * tauMax * i) / samples;
+          const rLocal = Math.tanh(t * 0.5);
+          const w = { re: rLocal * dir.re, im: rLocal * dir.im };
+          points.push(ComplexMath.mobiusTranslate(w, p0));
+        }
+        return points;
+      }
+
+      /* ==========================================================================
+         3. ESTADO GLOBAL DE LA SIMULACIÓN Y CAMPO CFT EN LA FRONTERA (S^1)
+         ========================================================================== */
+      const BOUNDARY_BINS = 360; // Resolución angular de 1° en la frontera CFT
+
+      const state = {
+        // Geometría del lienzo en píxeles lógicos
+        width: 0,
+        height: 0,
+        cx: 0,
+        cy: 0,
+        diskRadius: 250,
+
+        // Entidades físicas
+        particles: [],
+        // Densidad de campo escalar Φ(θ) en la frontera S^1
+        boundaryField: new Float32Array(BOUNDARY_BINS),
+        // Intensidad pico instantánea (sin historial) para mostrar propagación pura
+        instantField: new Float32Array(BOUNDARY_BINS),
+
+        // Parámetros ajustables desde la UI
+        speedMultiplier: 0.85,
+        decayRate: 0.045,
+        beamCount: 5,
+        beamMode: false,
+
+        // Estado de interacción del usuario (arrastre para apuntar)
+        isDragging: false,
+        dragOriginComplex: null,
+        dragCurrentComplex: null,
+        pointerComplex: { re: 0, im: 0 },
+        pointerInsideDisk: false,
+
+        // Temporizador de animación
+        lastTimestamp: 0,
+        timeElapsed: 0
+      };
+
+      const NEON_PALETTE = [
+        '#00f3ff', // Cian eléctrico
+        '#ff007f', // Magenta neón
+        '#00ffa3', // Esmeralda holográfico
+        '#38bdf8', // Azul celeste
+        '#f472b6', // Rosa plasma
+        '#a78bfa'  // Violeta cuántico
+      ];
+
+      /* ==========================================================================
+         4. TRANSFORMACIÓN DE COORDENADAS: PANTALLA (px) <-> DISCO DE POINCARÉ (𝔻)
+         ========================================================================== */
+
+      /**
+       * Convierte coordenadas de pantalla (x_px, y_px) a coordenadas complejas z ∈ ℂ
+       * normalizadas respecto al radio R del disco de Poincaré.
+       * Nota: Se invierte el eje Y para mantener la orientación matemática estándar (+i hacia arriba).
+       */
+      function screenToPoincare(px, py) {
+        const re = (px - state.cx) / state.diskRadius;
+        const im = -(py - state.cy) / state.diskRadius;
+        return { re, im };
+      }
+
+      /**
+       * Convierte un punto complejo z = x + iy ∈ 𝔻 a coordenadas de píxeles en el Canvas.
+       */
+      function poincareToScreen(z) {
+        return {
+          x: state.cx + z.re * state.diskRadius,
+          y: state.cy - z.im * state.diskRadius
+        };
+      }
+
+      /* ==========================================================================
+         5. PROPAGADOR HOLOGRÁFICO BULK-TO-BOUNDARY (NÚCLEO DE POISSON)
+         ========================================================================== */
+
+      /**
+       * Actualiza el campo escalar Φ(θ) en la frontera circular |z| = 1.
+       *
+       * Física Holográfica (Correspondencia UV/IR):
+       * Para cada partícula en posición z_p = r_p e^{iθ_p} dentro del bulk,
+       * su huella sobre un punto e^{iθ} de la frontera está gobernada por el
+       * Núcleo de Poisson (solución fundamental del laplaciano hiperbólico en 𝔻):
+       *
+       *   K(r_p, θ_p; θ) = (1 - r_p²) / (1 - 2 r_p cos(θ - θ_p) + r_p²)
+       *
+       * - Si r_p ≈ 0 (centro / región IR): K ≈ 1 en todos los ángulos -> señal ancha,
+       *   difusa y de baja frecuencia espacial.
+       * - Si r_p → 1 (borde / región UV): K → 2π δ(θ - θ_p) -> señal estrecha,
+       *   ultra-localizada y de alta energía/frecuencia en el ángulo exacto θ_p.
+       */
+      function updateBoundaryCFTField(dt) {
+        const decayFactor = Math.exp(-state.decayRate * 60 * dt);
+        state.instantField.fill(0);
+
+        for (let i = 0; i < BOUNDARY_BINS; i++) {
+          state.boundaryField[i] *= decayFactor;
+        }
+
+        const activeParticles = state.particles;
+        if (activeParticles.length === 0) return;
+
+        for (let pIdx = 0; pIdx < activeParticles.length; pIdx++) {
+          const p = activeParticles[pIdx];
+          const z = p.getPosition();
+          const rSq = ComplexMath.absSq(z);
+          if (rSq >= 0.9999) continue;
+
+          const r = Math.sqrt(rSq);
+          const thetaP = ComplexMath.arg(z);
+          const oneMinusRSq = 1.0 - rSq;
+          const onePlusRSq = 1.0 + rSq;
+          const twoR = 2.0 * r;
+
+          // Normalización visual suave para mantener legibilidad tanto en r->0 como r->1
+          // El factor (1 - r^2)^0.35 atenúa ligeramente la divergencia delta en r=0.996 sin perder el estrechamiento UV
+          const amplitudeScale = 0.065 * Math.pow(oneMinusRSq, 0.32) * (dt * 60);
+
+          for (let bin = 0; bin < BOUNDARY_BINS; bin++) {
+            const theta = (bin / BOUNDARY_BINS) * Math.PI * 2;
+            const denom = onePlusRSq - twoR * Math.cos(theta - thetaP);
+            const poissonKernel = oneMinusRSq / Math.max(denom, 1e-5);
+
+            const contribution = poissonKernel * amplitudeScale;
+            state.instantField[bin] += contribution;
+            state.boundaryField[bin] = Math.min(3.2, state.boundaryField[bin] + contribution);
+          }
+        }
+      }
+
+      /* ==========================================================================
+         6. RENDERIZADO DE ALTA FIDELIDAD EN CANVAS 2D (CON BRILLO NEÓN)
+         ========================================================================== */
+      const canvas = document.getElementById('sim-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        state.width = window.innerWidth;
+        state.height = window.innerHeight;
+
+        canvas.width = Math.floor(state.width * dpr);
+        canvas.height = Math.floor(state.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Calcular centro y radio óptimo dejando espacio para la onda exterior CFT y paneles
+        const isMobile = state.width <= 768;
+        state.cx = state.width * 0.5;
+        state.cy = isMobile ? state.height * 0.44 : state.height * 0.5;
+
+        const minDim = Math.min(state.width, state.height);
+        state.diskRadius = isMobile
+          ? Math.max(115, minDim * 0.31)
+          : Math.max(160, minDim * 0.34);
+      }
+
+      /**
+       * Dibuja la retícula hiperbólica de referencia dentro del disco de Poincaré:
+       * - Círculos concéntricos de distancia hiperbólica constante ρ = 1, 2, 3, 4, 5
+       *   donde el radio euclídeo es r = tanh(ρ / 2).
+       * - Diámetros geodésicos cada 30°.
+       */
+      function drawHyperbolicGrid() {
+        const { cx, cy, diskRadius } = state;
+
+        // Fondo interior sutil del Bulk AdS
+        const bulkGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, diskRadius);
+        bulkGrad.addColorStop(0, 'rgba(13, 22, 38, 0.85)');
+        bulkGrad.addColorStop(0.75, 'rgba(8, 13, 24, 0.92)');
+        bulkGrad.addColorStop(1, 'rgba(4, 18, 28, 0.96)');
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, diskRadius, 0, Math.PI * 2);
+        ctx.fillStyle = bulkGrad;
+        ctx.fill();
+
+        // Círculos de distancia hiperbólica constante ρ = 1, 2, 3, 4, 5
+        ctx.lineWidth = 1;
+        for (let rho = 1; rho <= 5; rho++) {
+          const rEuclid = Math.tanh(rho * 0.5) * diskRadius;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rEuclid, 0, Math.PI * 2);
+          ctx.strokeStyle = rho % 2 === 0
+            ? 'rgba(0, 243, 255, 0.11)'
+            : 'rgba(148, 163, 184, 0.07)';
+          ctx.stroke();
+
+          // Etiqueta discreta de profundidad ρ en el eje horizontal derecho
+          if (rho <= 4) {
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.font = '9px monospace';
+            ctx.fillText(`ρ=${rho}`, cx + rEuclid + 3, cy - 3);
+          }
+        }
+
+        // Diámetros geodésicos radiales cada 30°
+        for (let deg = 0; deg < 180; deg += 30) {
+          const rad = (deg * Math.PI) / 180;
+          const dx = Math.cos(rad) * diskRadius;
+          const dy = Math.sin(rad) * diskRadius;
+          ctx.beginPath();
+          ctx.moveTo(cx - dx, cy - dy);
+          ctx.lineTo(cx + dx, cy + dy);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.065)';
+          ctx.stroke();
+        }
+
+        // Punto central IR (r = 0)
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 255, 163, 0.5)';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      /**
+       * Dibuja la Frontera Conforme (|z| = 1) y la onda dinámica de densidad de campo Φ(θ).
+       */
+      function drawBoundaryAndCFTField() {
+        const { cx, cy, diskRadius, boundaryField } = state;
+
+        ctx.save();
+
+        // 1. Anillo base de la frontera CFT (|z| = 1, infinito conforme)
+        ctx.beginPath();
+        ctx.arc(cx, cy, diskRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = '#00ffa3';
+        ctx.lineWidth = 2;
+        ctx.shadowColor = '#00ffa3';
+        ctx.shadowBlur = 16;
+        ctx.stroke();
+
+        // 2. Espectro radial exterior de densidad de campo CFT Φ(θ)
+        // Construimos un polígono cerrado suavizado alrededor del perímetro exterior
+        const maxWaveHeight = diskRadius * 0.24;
+
+        ctx.beginPath();
+        for (let i = 0; i <= BOUNDARY_BINS; i++) {
+          const bin = i % BOUNDARY_BINS;
+          const theta = (bin / BOUNDARY_BINS) * Math.PI * 2;
+          const fieldVal = boundaryField[bin];
+          // Escala no lineal suave para resaltar tanto ondas difusas IR como picos agudos UV
+          const radialOffset = Math.min(maxWaveHeight, fieldVal * 26);
+          const rOut = diskRadius + 3 + radialOffset;
+
+          const px = cx + Math.cos(theta) * rOut;
+          const py = cy - Math.sin(theta) * rOut;
+
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+
+        // Relleno translúcido del halo CFT
+        const haloGrad = ctx.createRadialGradient(
+          cx, cy, diskRadius,
+          cx, cy, diskRadius + maxWaveHeight
+        );
+        haloGrad.addColorStop(0, 'rgba(0, 255, 163, 0.28)');
+        haloGrad.addColorStop(0.5, 'rgba(0, 243, 255, 0.16)');
+        haloGrad.addColorStop(1, 'rgba(255, 0, 127, 0.04)');
+
+        ctx.fillStyle = haloGrad;
+        ctx.fill();
+
+        // Contorno brillante neón de la onda CFT
+        ctx.strokeStyle = '#00f3ff';
+        ctx.lineWidth = 2;
+        ctx.shadowColor = '#00f3ff';
+        ctx.shadowBlur = 18;
+        ctx.stroke();
+
+        // 3. Barras espectrales de alta energía en los picos localizados (efecto UV)
+        ctx.shadowBlur = 10;
+        for (let bin = 0; bin < BOUNDARY_BINS; bin += 2) {
+          const val = boundaryField[bin];
+          if (val < 0.08) continue;
+
+          const theta = (bin / BOUNDARY_BINS) * Math.PI * 2;
+          const cosT = Math.cos(theta);
+          const sinT = Math.sin(theta);
+          const h = Math.min(maxWaveHeight, val * 26);
+
+          ctx.beginPath();
+          ctx.moveTo(cx + cosT * (diskRadius + 2), cy - sinT * (diskRadius + 2));
+          ctx.lineTo(cx + cosT * (diskRadius + 2 + h), cy - sinT * (diskRadius + 2 + h));
+
+          // Transición cromática según densidad de energía local: esmeralda (IR) -> magenta (UV)
+          ctx.strokeStyle = val > 1.1 ? 'rgba(255, 0, 127, 0.85)' : 'rgba(0, 255, 163, 0.65)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Etiqueta perimetral de la frontera
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(0, 255, 163, 0.65)';
+        ctx.font = '10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('∂AdS₂ · FRONTERA CFT₁ (|z| = 1 · ∞)', cx, cy - diskRadius - 12);
+
+        ctx.restore();
+      }
+
+      /**
+       * Dibuja una línea punteada sutil de acoplamiento holográfico desde cada partícula
+       * en el bulk hacia su proyección radial más cercana en el borde.
+       */
+      function drawHolographicCouplingRays() {
+        const { cx, cy, diskRadius, particles } = state;
+        if (particles.length === 0) return;
+
+        ctx.save();
+        ctx.setLineDash([3, 5]);
+        ctx.lineWidth = 1;
+
+        for (const p of particles) {
+          const z = p.getPosition();
+          const r = ComplexMath.abs(z);
+          if (r < 0.02) continue;
+
+          const screenPos = poincareToScreen(z);
+          const theta = ComplexMath.arg(z);
+          const bx = cx + Math.cos(theta) * diskRadius;
+          const by = cy - Math.sin(theta) * diskRadius;
+
+          // La opacidad aumenta al acercarse al borde (acoplamiento UV fuerte)
+          const alpha = Math.min(0.55, 0.1 + Math.pow(r, 2) * 0.45);
+          ctx.strokeStyle = `rgba(0, 255, 163, ${alpha.toFixed(3)})`;
+
+          ctx.beginPath();
+          ctx.moveTo(screenPos.x, screenPos.y);
+          ctx.lineTo(bx, by);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      /**
+       * Dibuja todas las geodésicas activas, sus estelas luminosas con efecto shadowBlur
+       * y los puntos ideales de impacto en el borde.
+       */
+      function drawGeodesicParticles() {
+        ctx.save();
+        // Recortar estrictamente al interior del disco de Poincaré
+        ctx.beginPath();
+        ctx.arc(state.cx, state.cy, state.diskRadius - 1, 0, Math.PI * 2);
+        ctx.clip();
+
+        for (const p of state.particles) {
+          const trail = p.trail;
+          if (trail.length < 2) continue;
+
+          // 1. Estela geodésica con brillo neón
+          ctx.beginPath();
+          for (let i = 0; i < trail.length; i++) {
+            const pt = poincareToScreen(trail[i]);
+            if (i === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          }
+
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 16;
+          ctx.stroke();
+
+          // Núcleo blanco interno de la estela para efecto de haz láser/plasma
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+          ctx.lineWidth = 0.8;
+          ctx.shadowBlur = 4;
+          ctx.stroke();
+
+          // 2. Cabeza de la partícula relativista en el bulk
+          const head = poincareToScreen(p.getPosition());
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, 4.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 20;
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      /**
+       * Dibuja la previsualización interactiva cuando el usuario arrastra el puntero:
+       * - Arco geodésico completo (pasado y futuro) ortogonal al borde.
+       * - Vector de lanzamiento y puntos ideales en ∂𝔻.
+       */
+      function drawInteractiveAimingOverlay() {
+        if (!state.isDragging || !state.dragOriginComplex) return;
+
+        const p0 = state.dragOriginComplex;
+        const pCurr = state.dragCurrentComplex || p0;
+        const diff = ComplexMath.sub(pCurr, p0);
+        const dragLen = ComplexMath.abs(diff);
+
+        // Si el arrastre es mínimo, apuntar hacia el centro por defecto
+        const baseAngle = dragLen > 0.015
+          ? ComplexMath.arg(diff)
+          : ComplexMath.arg({ re: -p0.re, im: -p0.im });
+
+        const count = state.beamMode ? state.beamCount : 1;
+        const spreadAngle = 0.55; // Apertura total del haz en radianes (~31.5°)
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(state.cx, state.cy, state.diskRadius, 0, Math.PI * 2);
+        ctx.clip();
+
+        for (let i = 0; i < count; i++) {
+          const offset = count === 1
+            ? 0
+            : ((i / (count - 1)) - 0.5) * spreadAngle;
+          const angle = baseAngle + offset;
+
+          // Calcular trayectoria geodésica completa para previsualización
+          const curvePts = computeAnalyticGeodesicCurve(p0, angle, 72);
+
+          ctx.beginPath();
+          for (let k = 0; k < curvePts.length; k++) {
+            const sp = poincareToScreen(curvePts[k]);
+            if (k === 0) ctx.moveTo(sp.x, sp.y);
+            else ctx.lineTo(sp.x, sp.y);
+          }
+
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = i === Math.floor(count / 2)
+            ? 'rgba(0, 243, 255, 0.85)'
+            : 'rgba(255, 0, 127, 0.55)';
+          ctx.lineWidth = i === Math.floor(count / 2) ? 1.8 : 1.2;
+          ctx.shadowColor = '#00f3ff';
+          ctx.shadowBlur = 12;
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Dibujar vector director y punto de origen fuera del clip para máxima nitidez
+        const originPx = poincareToScreen(p0);
+        const targetPx = poincareToScreen(pCurr);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(originPx.x, originPx.y, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#00f3ff';
+        ctx.shadowColor = '#00f3ff';
+        ctx.shadowBlur = 15;
+        ctx.fill();
+
+        if (dragLen > 0.015) {
+          ctx.beginPath();
+          ctx.moveTo(originPx.x, originPx.y);
+          ctx.lineTo(targetPx.x, targetPx.y);
+          ctx.strokeStyle = '#ff007f';
+          ctx.lineWidth = 2;
+          ctx.shadowColor = '#ff007f';
+          ctx.shadowBlur = 12;
+          ctx.stroke();
+
+          // Punta de flecha
+          const screenAngle = Math.atan2(targetPx.y - originPx.y, targetPx.x - originPx.x);
+          const headLen = 10;
+          ctx.beginPath();
+          ctx.moveTo(targetPx.x, targetPx.y);
+          ctx.lineTo(
+            targetPx.x - headLen * Math.cos(screenAngle - Math.PI / 6),
+            targetPx.y - headLen * Math.sin(screenAngle - Math.PI / 6)
+          );
+          ctx.lineTo(
+            targetPx.x - headLen * Math.cos(screenAngle + Math.PI / 6),
+            targetPx.y - headLen * Math.sin(screenAngle + Math.PI / 6)
+          );
+          ctx.closePath();
+          ctx.fillStyle = '#ff007f';
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      /* ==========================================================================
+         7. TELEMETRÍA EN TIEMPO REAL (HUD)
+         ========================================================================== */
+      const teleR = document.getElementById('tele-r');
+      const teleRho = document.getElementById('tele-rho');
+      const teleOmega = document.getElementById('tele-omega');
+      const teleRegime = document.getElementById('tele-regime');
+      const particleCounter = document.getElementById('particle-counter');
+
+      function updateTelemetryHUD() {
+        // Priorizar la posición de la partícula activa más reciente, o el cursor si está dentro del disco
+        let sampleZ = null;
+        if (state.isDragging && state.dragOriginComplex) {
+          sampleZ = state.dragOriginComplex;
+        } else if (state.particles.length > 0) {
+          sampleZ = state.particles[state.particles.length - 1].getPosition();
+        } else if (state.pointerInsideDisk) {
+          sampleZ = state.pointerComplex;
+        }
+
+        if (sampleZ) {
+          const r = Math.min(0.999, ComplexMath.abs(sampleZ));
+          // Distancia propia al origen: ρ = 2 arctanh(r) = ln((1+r)/(1-r))
+          const rho = Math.log((1 + r) / Math.max(1 - r, 1e-6));
+          // Factor conforme Ω(r) = 2 / (1 - r²)
+          const omega = 2 / Math.max(1 - r * r, 1e-4);
+
+          teleR.textContent = r.toFixed(3);
+          teleRho.textContent = rho.toFixed(2);
+          teleOmega.textContent = omega > 99 ? '>99.9' : omega.toFixed(2);
+
+          if (r < 0.42) {
+            teleRegime.textContent = 'IR (Baja E)';
+            teleRegime.className = 'tele-value ir';
+          } else if (r < 0.78) {
+            teleRegime.textContent = 'Medio (RG)';
+            teleRegime.className = 'tele-value';
+          } else {
+            teleRegime.textContent = 'UV (Alta E)';
+            teleRegime.className = 'tele-value uv';
+          }
+        }
+
+        particleCounter.textContent = `${state.particles.length} act.`;
+      }
+
+      /* ==========================================================================
+         8. GESTIÓN DE LANZAMIENTO DE PARTÍCULAS Y PRESETS EXPERIMENTALES
+         ========================================================================== */
+      let colorIndex = 0;
+
+      function spawnGeodesicLaunch(origin, baseAngle, customSpeedFactor = 1.0) {
+        const count = state.beamMode ? state.beamCount : 1;
+        const spreadAngle = 0.55;
+
+        for (let i = 0; i < count; i++) {
+          const offset = count === 1
+            ? 0
+            : ((i / (count - 1)) - 0.5) * spreadAngle;
+          const angle = baseAngle + offset;
+          const color = NEON_PALETTE[colorIndex % NEON_PALETTE.length];
+          colorIndex++;
+
+          const particle = new GeodesicParticle(origin, angle, customSpeedFactor, color);
+          state.particles.push(particle);
+        }
+
+        // Limitar simultaneidad máxima para garantizar 60 FPS fluidos
+        if (state.particles.length > 48) {
+          state.particles.splice(0, state.particles.length - 48);
+        }
+      }
+
+      /**
+       * Lanza una demostración comparativa UV vs IR:
+       * 1. Una partícula profunda que cruza cerca del centro (r ≈ 0.05 -> onda ancha en todo el borde).
+       * 2. Una partícula rasante cerca del borde (r ≈ 0.88 -> pico ultra-estrecho en la frontera).
+       */
+      function runComparativeUVIRDemo() {
+        state.particles = [];
+        state.boundaryField.fill(0);
+
+        // Trayectoria 1: Profunda en el Bulk (IR -> señal difusa en toda la circunferencia)
+        const pIR = ComplexMath.create(-0.75, -0.12);
+        const p1 = new GeodesicParticle(pIR, 0.16, 0.75, '#00ffa3');
+
+        // Trayectoria 2: Rasante al borde UV (r > 0.86 -> señal focalizada de alta frecuencia)
+        const pUV = ComplexMath.create(0.35, 0.84);
+        const p2 = new GeodesicParticle(pUV, -0.38, 0.75, '#ff007f');
+
+        state.particles.push(p1, p2);
+      }
+
+      /* ==========================================================================
+         9. EVENTOS DE INTERACCIÓN (RATÓN + TÁCTIL) Y CONTROLES UI
+         ========================================================================== */
+      function getPointerComplex(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return screenToPoincare(clientX - rect.left, clientY - rect.top);
+      }
+
+      function handlePointerDown(clientX, clientY) {
+        const z = getPointerComplex(clientX, clientY);
+        const r = ComplexMath.abs(z);
+        if (r < 0.985) {
+          state.isDragging = true;
+          state.dragOriginComplex = z;
+          state.dragCurrentComplex = z;
+        }
+      }
+
+      function handlePointerMove(clientX, clientY) {
+        const z = getPointerComplex(clientX, clientY);
+        state.pointerComplex = z;
+        state.pointerInsideDisk = ComplexMath.abs(z) < 1.0;
+
+        if (state.isDragging) {
+          // Limitar el punto final visual al disco unitario
+          const r = ComplexMath.abs(z);
+          state.dragCurrentComplex = r > 0.99
+            ? ComplexMath.fromPolar(0.99, ComplexMath.arg(z))
+            : z;
+        }
+      }
+
+      function handlePointerUp() {
+        if (!state.isDragging || !state.dragOriginComplex) return;
+
+        const p0 = state.dragOriginComplex;
+        const pCurr = state.dragCurrentComplex || p0;
+        const diff = ComplexMath.sub(pCurr, p0);
+        const dragLen = ComplexMath.abs(diff);
+
+        // Si el usuario hace clic rápido sin arrastrar, lanzar hacia el interior (centro)
+        const launchAngle = dragLen > 0.015
+          ? ComplexMath.arg(diff)
+          : ComplexMath.arg({ re: -p0.re, im: -p0.im });
+
+        // Modular ligeramente la velocidad según longitud de arrastre (entre 0.7x y 1.4x)
+        const pullFactor = dragLen > 0.015
+          ? Math.min(1.45, Math.max(0.65, 0.65 + dragLen * 0.85))
+          : 1.0;
+
+        spawnGeodesicLaunch(p0, launchAngle, pullFactor);
+
+        state.isDragging = false;
+        state.dragOriginComplex = null;
+        state.dragCurrentComplex = null;
+      }
+
+      // Eventos de ratón
+      canvas.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        handlePointerDown(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        handlePointerMove(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('mouseup', () => {
+        handlePointerUp();
+      });
+
+      // Eventos táctiles
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          e.preventDefault();
+          const t = e.touches[0];
+          handlePointerDown(t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      window.addEventListener('touchmove', (e) => {
+        if (state.isDragging && e.touches.length > 0) {
+          const t = e.touches[0];
+          handlePointerMove(t.clientX, t.clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchend', () => {
+        handlePointerUp();
+      });
+
+      // Controles del Panel Lateral
+      const sliderSpeed = document.getElementById('slider-speed');
+      const valSpeed = document.getElementById('val-speed');
+      sliderSpeed.addEventListener('input', (e) => {
+        state.speedMultiplier = parseFloat(e.target.value);
+        valSpeed.textContent = `${state.speedMultiplier.toFixed(2)} c`;
+      });
+
+      const sliderDecay = document.getElementById('slider-decay');
+      const valDecay = document.getElementById('val-decay');
+      sliderDecay.addEventListener('input', (e) => {
+        state.decayRate = parseFloat(e.target.value);
+        valDecay.textContent = state.decayRate.toFixed(3);
+      });
+
+      const sliderBeam = document.getElementById('slider-beam');
+      const valBeam = document.getElementById('val-beam');
+      sliderBeam.addEventListener('input', (e) => {
+        state.beamCount = parseInt(e.target.value, 10);
+        valBeam.textContent = `${state.beamCount}`;
+      });
+
+      const btnMode = document.getElementById('btn-mode');
+      btnMode.addEventListener('click', () => {
+        state.beamMode = !state.beamMode;
+        btnMode.textContent = state.beamMode ? `Modo: Haz (${state.beamCount})` : 'Modo: Única';
+        btnMode.classList.toggle('active-beam', state.beamMode);
+      });
+
+      sliderBeam.addEventListener('change', () => {
+        if (state.beamMode) {
+          btnMode.textContent = `Modo: Haz (${state.beamCount})`;
+        }
+      });
+
+      const btnClear = document.getElementById('btn-clear');
+      btnClear.addEventListener('click', () => {
+        state.particles = [];
+        state.boundaryField.fill(0);
+        state.instantField.fill(0);
+      });
+
+      const btnDemo = document.getElementById('btn-demo');
+      btnDemo.addEventListener('click', () => {
+        runComparativeUVIRDemo();
+      });
+
+      // Cajón colapsable de Honestidad Pedagógica
+      const pedagogyDrawer = document.getElementById('pedagogy-drawer');
+      const pedagogyToggle = document.getElementById('pedagogy-toggle');
+      function togglePedagogy() {
+        const isOpen = pedagogyDrawer.classList.toggle('open');
+        pedagogyToggle.setAttribute('aria-expanded', String(isOpen));
+      }
+      pedagogyToggle.addEventListener('click', togglePedagogy);
+      pedagogyToggle.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          togglePedagogy();
+        }
+      });
+
+      /* ==========================================================================
+         10. BUCLE PRINCIPAL DE SIMULACIÓN (60 FPS)
+         ========================================================================== */
+      function animationLoop(timestamp) {
+        if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+        const rawDt = (timestamp - state.lastTimestamp) / 1000;
+        const dt = Math.min(rawDt, 0.05); // Limitar paso temporal ante cambios de pestaña
+        state.lastTimestamp = timestamp;
+        state.timeElapsed += dt;
+
+        // 1. Actualizar cinemática geodésica en el Bulk AdS_2
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.update(dt, state.speedMultiplier);
+          if (!p.alive) {
+            state.particles.splice(i, 1);
+          }
+        }
+
+        // 2. Resolver propagación holográfica Bulk-to-Boundary en la frontera S^1
+        updateBoundaryCFTField(dt);
+
+        // 3. Limpiar y renderizar escena
+        ctx.clearRect(0, 0, state.width, state.height);
+        drawHyperbolicGrid();
+        drawBoundaryAndCFTField();
+        drawHolographicCouplingRays();
+        drawGeodesicParticles();
+        drawInteractiveAimingOverlay();
+
+        // 4. Actualizar telemetría en vivo
+        updateTelemetryHUD();
+
+        requestAnimationFrame(animationLoop);
+      }
+
+      /* ==========================================================================
+         11. INICIALIZACIÓN AL CARGAR LA VENTANA
+         ========================================================================== */
+      window.addEventListener('resize', resizeCanvas);
+
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        // Lanzar demostración inicial automática para mostrar inmediatamente la dualidad UV/IR
+        runComparativeUVIRDemo();
+        requestAnimationFrame(animationLoop);
+      });
+    })();
+  </script>
+</body>
+</html>
