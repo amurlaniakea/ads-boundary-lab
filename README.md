@@ -21,3 +21,9 @@ Este proyecto calcula una **métrica estática hiperbólica pura** en el disco d
 ## Licencia
 
 Este proyecto se distribuye bajo la licencia **GNU Affero General Public License v3.0 o posterior (AGPL-3.0-or-later)**. Consulta el archivo [LICENSE](LICENSE) para más detalles.
+
+## 📧 Contacto
+
+- **Autor**: Pedro Sordo Martínez
+- **e-mail**: amurlaniakea@gmail.com
+- **Hugging Face**: [MagoPredator](https://huggingface.co/MagoPredator)
