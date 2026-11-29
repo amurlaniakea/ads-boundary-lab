@@ -2,7 +2,7 @@
 
 **Demo interactiva en vivo:** [amurlaniakea.github.io/ads-boundary-lab](https://amurlaniakea.github.io/ads-boundary-lab/)
 
-![Vista previa de AdS-Boundary-Lab](assets/preview.svg)
+![Vista previa de AdS-Boundary-Lab](assets/preview.png)
 
 Laboratorio web interactivo de juguete (0 dependencias externas) que visualiza la intuición geométrica de la correspondencia **AdS/CFT** mediante un modelo bidimensional del **Disco de Poincaré** ($AdS_2$) y su frontera circular ($S^1$).
 
